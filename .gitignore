@@ -12,6 +12,7 @@ jetbrains-trae-auto-continue/.idea/
 jetbrains-trae-auto-continue/*.iml
 jetbrains-trae-auto-continue/out/
 jetbrains-trae-auto-continue/local.properties
+jetbrains-trae-auto-continue/.intellijPlatform/
 
 # General
 *.log

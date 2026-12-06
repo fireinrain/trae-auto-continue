@@ -18,6 +18,7 @@ dependencies {
     intellijPlatform {
         // Target a recent IntelliJ-based IDE. The plugin uses only stable Swing/IDE APIs.
         intellijIdeaCommunity("2024.1")
+        instrumentationTools()
     }
 }
 
