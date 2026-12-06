@@ -8,10 +8,10 @@ import com.intellij.openapi.diagnostic.Logger
 import java.awt.Component
 import java.awt.Container
 import java.awt.Window
-import java.awt.event.ActionEvent
 import java.awt.event.MouseEvent
 import java.util.Collections
 import java.util.IdentityHashMap
+import java.util.WeakHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
@@ -27,6 +27,7 @@ class AutoContinueService : Disposable {
     private var scheduler: ScheduledExecutorService? = null
     private var scheduledTask: ScheduledFuture<*>? = null
     private val lastClickTimes: MutableMap<Component, Long> = Collections.synchronizedMap(IdentityHashMap())
+    private val lastJcefInjectTimes: MutableMap<Component, Long> = Collections.synchronizedMap(WeakHashMap())
     @Volatile
     private var started = false
 
@@ -125,6 +126,10 @@ class AutoContinueService : Disposable {
     private fun maybeClick(component: Component, settings: AutoContinueSettings.State, contextHint: String) {
         if (!component.isShowing || !component.isEnabled) return
 
+        // 1) JCEF webview (Trae chat is often rendered via JCEF): inject DOM-click JS.
+        maybeInjectJcef(component, settings)
+
+        // 2) Native Swing components: match by text and click.
         val text = extractText(component) ?: return
         if (!matchesButtonText(text, settings.buttonTexts)) return
 
@@ -140,7 +145,7 @@ class AutoContinueService : Disposable {
     }
 
     private fun extractText(component: Component): String? {
-        return when (component) {
+        val direct = when (component) {
             is AbstractButton -> component.text ?: component.actionCommand ?: component.toolTipText
             is JLabel -> component.text ?: component.toolTipText
             else -> {
@@ -149,6 +154,14 @@ class AutoContinueService : Disposable {
                 byMethod ?: component.name
             }
         }?.trim()
+        if (!direct.isNullOrEmpty()) return direct
+
+        // Fallback: accessible name / tooltip
+        val accessible = try { component.accessibleContext?.accessibleName } catch (_: Throwable) { null }
+        if (!accessible.isNullOrBlank()) return accessible.trim()
+        val tip = (component as? javax.swing.JComponent)?.toolTipText
+        if (!tip.isNullOrBlank()) return tip.trim()
+        return null
     }
 
     private fun tryGetText(component: Component): String? {
@@ -188,6 +201,123 @@ class AutoContinueService : Disposable {
         val name = component.name ?: ""
         val tip = (component as? javax.swing.JComponent)?.toolTipText ?: ""
         return "$cls $name $tip"
+    }
+
+    private fun maybeInjectJcef(component: Component, settings: AutoContinueSettings.State) {
+        val clsName = component.javaClass.name
+        if (!clsName.contains("JBCef", ignoreCase = true) && !clsName.contains("CefBrowser", ignoreCase = true)) return
+
+        val now = System.currentTimeMillis()
+        val last = lastJcefInjectTimes[component] ?: 0L
+        val interval = settings.pollIntervalMs.coerceAtLeast(500).toLong()
+        if (now - last < interval) return
+        lastJcefInjectTimes[component] = now
+
+        try {
+            val js = buildJcefClickScript(settings)
+            // Try common JBCefBrowser APIs via reflection.
+            val getCefBrowser = component.javaClass.methods.firstOrNull { it.name == "getCefBrowser" && it.parameterCount == 0 }
+            val cefBrowser = getCefBrowser?.invoke(component)
+            if (cefBrowser != null) {
+                val exec = cefBrowser.javaClass.methods.firstOrNull {
+                    it.name == "executeJavaScript" && it.parameterCount >= 3
+                }
+                if (exec != null) {
+                    exec.invoke(cefBrowser, js, "", 0)
+                    logDebug("Injected continue-click JS into JCEF component: $clsName")
+                    return
+                }
+            }
+
+            // Fallback: some wrappers expose executeJavaScript directly.
+            val execDirect = component.javaClass.methods.firstOrNull {
+                it.name == "executeJavaScript" && it.parameterCount >= 1
+            }
+            if (execDirect != null) {
+                if (execDirect.parameterCount == 1) {
+                    execDirect.invoke(component, js)
+                } else if (execDirect.parameterCount >= 3) {
+                    execDirect.invoke(component, js, "", 0)
+                }
+                logDebug("Injected continue-click JS via direct executeJavaScript: $clsName")
+            }
+        } catch (t: Throwable) {
+            logDebug("JCEF injection failed for ${component.javaClass.name}: ${t.message}")
+        }
+    }
+
+    private fun buildJcefClickScript(settings: AutoContinueSettings.State): String {
+        val texts = settings.buttonTexts
+            .filter { it.isNotBlank() }
+            .joinToString(", ") { ""${it.replace("\\", "\\\\").replace(""", "\\"")}"" }
+        val cooldown = settings.clickCooldownMs.coerceAtLeast(0)
+        return """
+            (function(){
+              try {
+                const BUTTON_TEXTS = [$texts];
+                const COOLDOWN_MS = $cooldown;
+                const now = Date.now();
+                const norm = (s) => (s||'').replace(/\s+/g,' ').trim().toLowerCase();
+                const texts = BUTTON_TEXTS.map(norm).filter(Boolean);
+                const match = (el) => {
+                  const t = norm(el.innerText || el.textContent || el.value || el.getAttribute('aria-label') || el.getAttribute('title'));
+                  if (!t) return false;
+                  return texts.some(x => t === x || t.includes(x));
+                };
+                const visible = (el) => {
+                  if (!el || !el.getBoundingClientRect) return false;
+                  const st = window.getComputedStyle(el);
+                  if (!st || st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') return false;
+                  const r = el.getBoundingClientRect();
+                  return r.width > 0 && r.height > 0;
+                };
+                const clickable = (el) => {
+                  if (!el || el.disabled) return false;
+                  if (el.getAttribute && el.getAttribute('aria-disabled') === 'true') return false;
+                  return visible(el);
+                };
+                const key = '__traeAutoContinueLastClick';
+                const selectors = [
+                  '.agent-error-wrap .icube-alert-action',
+                  '.agent-error-wrap button',
+                  '.icube-alert-action',
+                  '[class*="continue" i] button',
+                  'button',
+                  '[role="button"]',
+                  'a'
+                ];
+                const seen = new Set();
+                const nodes = [];
+                for (const sel of selectors) {
+                  let found = [];
+                  try { found = Array.from(document.querySelectorAll(sel)); } catch(e) {}
+                  for (const n of found) {
+                    if (!seen.has(n)) { seen.add(n); nodes.push(n); }
+                  }
+                }
+                for (const el of nodes) {
+                  if (!(el instanceof HTMLElement)) continue;
+                  if (!clickable(el)) continue;
+                  if (!match(el)) continue;
+                  const last = Number(el[key] || 0);
+                  if (now - last < COOLDOWN_MS) continue;
+                  el[key] = now;
+                  try {
+                    el.dispatchEvent(new MouseEvent('mouseover', {bubbles:true}));
+                    el.dispatchEvent(new MouseEvent('mousedown', {bubbles:true}));
+                    el.dispatchEvent(new MouseEvent('mouseup', {bubbles:true}));
+                    el.click();
+                    console.log('[TraeAutoContinue][JCEF] clicked', (el.innerText||el.textContent||'').trim());
+                    return;
+                  } catch(e) {
+                    console.warn('[TraeAutoContinue][JCEF] click failed', e);
+                  }
+                }
+              } catch(e) {
+                // ignore
+              }
+            })();
+        """.trimIndent()
     }
 
     private fun isClickableCandidate(component: Component, text: String): Boolean {

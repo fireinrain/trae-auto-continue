@@ -45,14 +45,14 @@ gradle wrapper
 
 构建产物：
 ```
-build/distributions/trae-auto-continue-0.1.1.zip
+build/distributions/trae-auto-continue-0.1.2.zip
 ```
 
 ## 安装
 
 1. 打开 JetBrains IDE
 2. `Settings/Preferences -> Plugins -> ⚙️ -> Install Plugin from Disk...`
-3. 选择 `build/distributions/trae-auto-continue-0.1.1.zip`
+3. 选择 `build/distributions/trae-auto-continue-0.1.2.zip`
 4. 重启 IDE
 
 ## 使用
