@@ -1,0 +1,76 @@
+# Trae Auto-Continue 项目实施清单
+
+## 0. 需求确认与调研
+- [x] 确认目标：当 Trae AI 对话中出现 “Continue/继续” 按钮时自动点击
+- [x] 确认交付物：两个独立项目
+  - [x] VSCode 插件（适用于 VSCode/Trae IDE 的 VSCode 扩展生态）
+  - [x] JetBrains 插件（适用于 IntelliJ IDEA / PyCharm / WebStorm / GoLand 等 JetBrains 家族）
+- [x] 调研 Trae AI Continue 按钮常见特征（参考公开实现：.agent-error-wrap .icube-alert-action，文本 Continue）
+- [x] 明确技术限制并设计可配置/可回退方案
+
+## 1. 项目基础结构
+- [x] 创建根目录说明 README.md
+- [x] 创建 AGENTS.md（开发约定/后续维护指引）
+- [x] 创建 checklist.txt（本清单）
+- [x] 创建 VSCode 项目目录：vscode-trae-auto-continue/
+- [x] 创建 JetBrains 项目目录：jetbrains-trae-auto-continue/
+
+## 2. VSCode 插件（vscode-trae-auto-continue）
+- [x] 初始化扩展工程（package.json, tsconfig.json, src/extension.ts）
+- [x] 实现状态栏开关（显示 ON/OFF，点击切换）
+- [x] 实现配置项
+  - [x] traeAutoContinue.enabled（默认关闭，需手动开启）
+  - [x] traeAutoContinue.pollIntervalMs（轮询间隔）
+  - [x] traeAutoContinue.commandIds（候选命令 ID 列表，自动尝试执行）
+  - [x] traeAutoContinue.buttonTexts（匹配文本，如 Continue/继续）
+  - [x] traeAutoContinue.cooldownMs / logToOutput / notifyOnToggle
+- [x] 实现自动触发逻辑
+  - [x] 定时轮询执行候选命令（best-effort，捕获错误不打扰用户）
+  - [x] 命令发现辅助：筛选并保存可能相关的命令 ID
+- [x] 提供手动命令
+  - [x] Trae Auto Continue: Toggle
+  - [x] Trae Auto Continue: Enable/Disable
+  - [x] Trae Auto Continue: Show Candidate Continue Commands
+  - [x] Trae Auto Continue: Copy DevTools Fallback Script
+  - [x] Trae Auto Continue: Run Configured Commands Once
+- [x] 提供 DevTools 兜底脚本（scripts/devtools-auto-continue.js）
+  - [x] MutationObserver + 轮询双保险
+  - [x] 匹配 Continue/继续/Resume 等文本与 Trae 常见 selector
+  - [x] 提供 window.__traeAutoContinueStop() 停止入口
+- [x] 编写 VSCode 项目 README（安装、使用、配置、限制说明）
+- [x] 补充 .vscodeignore / .gitignore / launch.json / tasks.json
+
+## 3. JetBrains 插件（jetbrains-trae-auto-continue）
+- [x] 初始化 Gradle Kotlin DSL 插件工程（build.gradle.kts, settings.gradle.kts, gradle.properties）
+- [x] 配置 plugin.xml（id/name/vendor/depends/actions/extensions）
+- [x] 实现自动点击服务（Swing UI 树扫描）
+  - [x] 定时扫描所有 Window/IDE Frame
+  - [x] 识别按钮文本：Continue/继续/Resume 等（可配置）
+  - [x] 识别常见组件：JButton/AbstractButton/ActionLink/LinkLabel 等
+  - [x] 去重/冷却时间，避免重复点击
+  - [x] 可选上下文过滤（减少误点）
+- [x] 实现开关与设置
+  - [x] Application-level Settings（启用、轮询间隔、按钮文本、调试日志）
+  - [x] Tools 菜单 Action 切换开关
+- [x] 实现启动与生命周期管理（ProjectActivity / Application Service）
+- [x] 编写 JetBrains 项目 README（构建、安装、使用、限制说明）
+- [x] 补充 .gitignore
+
+## 4. 双语/自动探测支持
+- [x] VSCode：package.nls.json + package.nls.zh-cn.json（命令/配置文案按 VSCode 语言自动选择）
+- [x] VSCode：运行时通知/状态栏文案按 vscode.env.language 自动中英切换
+- [x] VSCode：DevTools 兜底脚本自动识别页面语言并输出中英日志；按钮匹配同时覆盖 Continue/继续
+- [x] JetBrains：I18n 根据 Locale 自动切换中英（Action/设置页/通知）
+- [x] JetBrains：按钮文本默认同时包含 Continue/继续/Resume 等
+
+## 5. 验证与交付
+- [x] VSCode：npm install + npm run compile 通过
+- [ ] JetBrains：本机未安装 Gradle（但有 JDK 17/21/22），未执行实际 Gradle 构建；代码与工程结构已就绪，可执行 `gradle buildPlugin`
+- [x] 核对两个项目 README 与根 README 一致
+- [x] 输出已知限制与后续调优点（Trae UI 选择器/命令 ID 可能随版本变化）
+
+## 已知限制（需在 README 中说明）
+- VSCode 扩展 API 无法直接读取/点击其他扩展 WebView 内部 DOM。
+  本项目采用“命令轮询 + 命令发现 + DevTools 兜底脚本”组合方案。
+- JetBrains 方案基于 UI 组件树扫描，依赖按钮文本/组件类型；Trae UI 改版时可能需要调整匹配规则。
+- 自动点击存在误点风险，默认提供开关、冷却时间与可配置匹配文本。

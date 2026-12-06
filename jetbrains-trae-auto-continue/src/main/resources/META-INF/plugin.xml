@@ -1,0 +1,44 @@
+<idea-plugin>
+    <id>com.sunrise.trae.auto-continue</id>
+    <name>Trae Auto Continue</name>
+    <vendor email="dev@local" url="https://local.dev">Local Dev</vendor>
+
+    <description><![CDATA[
+    Automatically clicks the <b>Continue / 继续</b> button in Trae AI chat panels when it appears.<br/>
+    <br/>
+    Features:
+    <ul>
+      <li>Scans IDE UI (Swing component tree) for Continue buttons</li>
+      <li>Configurable button texts, poll interval, and cooldown</li>
+      <li>Enable/disable toggle via Tools menu or Settings</li>
+    </ul>
+    <br/>
+    Note: This plugin relies on UI text matching. If Trae changes its UI, adjust the button texts in Settings.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService
+                serviceImplementation="com.sunrise.trae.autocontinue.AutoContinueSettings"/>
+        <applicationService
+                serviceImplementation="com.sunrise.trae.autocontinue.AutoContinueService"/>
+        <postStartupActivity
+                implementation="com.sunrise.trae.autocontinue.AutoContinueStartupActivity"/>
+        <applicationConfigurable
+                parentId="tools"
+                instance="com.sunrise.trae.autocontinue.AutoContinueConfigurable"
+                id="com.sunrise.trae.autocontinue.settings"
+                displayName="Trae Auto Continue"/>
+        <notificationGroup id="Trae Auto Continue" displayType="BALLOON" isLogByDefault="true"/>
+    </extensions>
+
+    <actions>
+        <action id="com.sunrise.trae.autocontinue.ToggleAction"
+                class="com.sunrise.trae.autocontinue.ToggleAutoContinueAction"
+                text="Trae Auto Continue: Toggle"
+                description="Enable or disable Trae Auto Continue">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+    </actions>
+</idea-plugin>

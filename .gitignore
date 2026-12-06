@@ -1,0 +1,17 @@
+.DS_Store
+
+# VSCode extension
+vscode-trae-auto-continue/node_modules/
+vscode-trae-auto-continue/out/
+vscode-trae-auto-continue/*.vsix
+
+# JetBrains plugin
+jetbrains-trae-auto-continue/.gradle/
+jetbrains-trae-auto-continue/build/
+jetbrains-trae-auto-continue/.idea/
+jetbrains-trae-auto-continue/*.iml
+jetbrains-trae-auto-continue/out/
+jetbrains-trae-auto-continue/local.properties
+
+# General
+*.log

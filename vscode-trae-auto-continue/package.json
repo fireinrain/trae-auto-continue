@@ -1,0 +1,122 @@
+{
+  "name": "trae-auto-continue",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "version": "0.1.0",
+  "publisher": "local-dev",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Machine Learning"
+  ],
+  "keywords": [
+    "trae",
+    "auto",
+    "continue",
+    "ai",
+    "chat"
+  ],
+  "activationEvents": [
+    "onStartupFinished",
+    "onCommand:traeAutoContinue.toggle",
+    "onCommand:traeAutoContinue.enable",
+    "onCommand:traeAutoContinue.disable",
+    "onCommand:traeAutoContinue.showCandidateCommands",
+    "onCommand:traeAutoContinue.copyDevtoolsFallbackScript"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "traeAutoContinue.toggle",
+        "title": "%command.toggle%"
+      },
+      {
+        "command": "traeAutoContinue.enable",
+        "title": "%command.enable%"
+      },
+      {
+        "command": "traeAutoContinue.disable",
+        "title": "%command.disable%"
+      },
+      {
+        "command": "traeAutoContinue.showCandidateCommands",
+        "title": "%command.showCandidates%"
+      },
+      {
+        "command": "traeAutoContinue.copyDevtoolsFallbackScript",
+        "title": "%command.copyFallback%"
+      },
+      {
+        "command": "traeAutoContinue.runOnce",
+        "title": "%command.runOnce%"
+      }
+    ],
+    "configuration": {
+      "title": "%config.title%",
+      "properties": {
+        "traeAutoContinue.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "%config.enabled%"
+        },
+        "traeAutoContinue.pollIntervalMs": {
+          "type": "number",
+          "default": 2000,
+          "minimum": 500,
+          "description": "%config.pollIntervalMs%"
+        },
+        "traeAutoContinue.commandIds": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "description": "%config.commandIds%"
+        },
+        "traeAutoContinue.buttonTexts": {
+          "type": "array",
+          "default": [
+            "Continue",
+            "继续"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "description": "%config.buttonTexts%"
+        },
+        "traeAutoContinue.cooldownMs": {
+          "type": "number",
+          "default": 3000,
+          "minimum": 0,
+          "description": "%config.cooldownMs%"
+        },
+        "traeAutoContinue.logToOutput": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.logToOutput%"
+        },
+        "traeAutoContinue.notifyOnToggle": {
+          "type": "boolean",
+          "default": true,
+          "description": "%config.notifyOnToggle%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "lint": "echo 'No linter configured'",
+    "package": "npx @vscode/vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.30",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.4.5"
+  }
+}

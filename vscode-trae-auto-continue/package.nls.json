@@ -1,0 +1,18 @@
+{
+  "displayName": "Trae Auto Continue",
+  "description": "Auto-click Continue/继续 in Trae AI chat when vibe coding (best-effort command polling + DevTools fallback script).",
+  "command.toggle": "Trae Auto Continue: Toggle",
+  "command.enable": "Trae Auto Continue: Enable",
+  "command.disable": "Trae Auto Continue: Disable",
+  "command.showCandidates": "Trae Auto Continue: Show Candidate Continue Commands",
+  "command.copyFallback": "Trae Auto Continue: Copy DevTools Fallback Script",
+  "command.runOnce": "Trae Auto Continue: Run Configured Commands Once",
+  "config.title": "Trae Auto Continue",
+  "config.enabled": "Enable automatic Continue triggering.",
+  "config.pollIntervalMs": "Polling interval in milliseconds when enabled.",
+  "config.commandIds": "Command IDs to execute on each poll (best-effort). Use 'Trae Auto Continue: Show Candidate Continue Commands' to discover candidates. Only configure commands you trust.",
+  "config.buttonTexts": "Button texts used by the DevTools fallback script (and for your reference when selecting commands).",
+  "config.cooldownMs": "Minimum delay between automatic trigger attempts.",
+  "config.logToOutput": "Log actions to the 'Trae Auto Continue' output channel.",
+  "config.notifyOnToggle": "Show a notification when toggled."
+}

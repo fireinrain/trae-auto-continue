@@ -1,0 +1,18 @@
+{
+  "displayName": "Trae 自动继续",
+  "description": "在 Trae AI 对话中出现 Continue/继续 按钮时自动点击（命令轮询 + DevTools 兜底脚本）。",
+  "command.toggle": "Trae 自动继续：切换开关",
+  "command.enable": "Trae 自动继续：启用",
+  "command.disable": "Trae 自动继续：禁用",
+  "command.showCandidates": "Trae 自动继续：查看候选 Continue 命令",
+  "command.copyFallback": "Trae 自动继续：复制 DevTools 兜底脚本",
+  "command.runOnce": "Trae 自动继续：立即执行一次已配置命令",
+  "config.title": "Trae 自动继续",
+  "config.enabled": "启用自动触发 Continue。",
+  "config.pollIntervalMs": "启用时的轮询间隔（毫秒）。",
+  "config.commandIds": "每次轮询尝试执行的命令 ID 列表（best-effort）。可使用“查看候选 Continue 命令”发现并配置。请只配置你信任的命令。",
+  "config.buttonTexts": "DevTools 兜底脚本使用的按钮文本（也可作为你选择命令时的参考）。",
+  "config.cooldownMs": "两次自动触发之间的最小冷却时间（毫秒）。",
+  "config.logToOutput": "将动作日志输出到 “Trae Auto Continue” 输出通道。",
+  "config.notifyOnToggle": "切换开关时显示通知。"
+}
