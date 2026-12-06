@@ -118,5 +118,14 @@
     "@types/node": "^20.11.30",
     "@types/vscode": "^1.85.0",
     "typescript": "^5.4.5"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fireinrain/trae-auto-continue.git",
+    "directory": "vscode-trae-auto-continue"
+  },
+  "bugs": {
+    "url": "https://github.com/fireinrain/trae-auto-continue/issues"
+  },
+  "homepage": "https://github.com/fireinrain/trae-auto-continue/tree/main/vscode-trae-auto-continue"
 }
