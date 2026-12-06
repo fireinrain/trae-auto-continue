@@ -14,6 +14,9 @@
   const CONFIG = {
     // Button texts to match (case-insensitive, trimmed)
     buttonTexts: ['continue', '继续', 'resume', '继续生成', '继续执行'],
+    // Require an exact match (after stripping icons/hotkey hints) to avoid
+    // clicking unrelated elements such as "Discontinued" or "Continue with ...".
+    exactMatch: true,
     // Poll interval (ms) as a safety net in addition to MutationObserver
     pollIntervalMs: 1000,
     // Minimum time between clicks on the same element (ms)
@@ -63,12 +66,25 @@
     return (text || '').replace(/\s+/g, ' ').trim().toLowerCase();
   }
 
+  function coreText(text) {
+    let t = normalizeText(text);
+    if (!t) return t;
+    // Strip trailing hotkey hints like "继续 (⌘+Enter)" / "Continue [Enter]".
+    t = t.replace(/\s*(?:\([^)]*\)|（[^）]*）|\[[^\]]*\])$/u, '').trim();
+    // Strip leading icon decorations like "▶ Continue".
+    t = t.replace(/^[\s▶►▸→»•·\-–—]+/u, '');
+    // Strip trailing decorations / ellipsis.
+    t = t.replace(/[\s↵⏎⌘⌥⇧⌃….·\-–—]+$/u, '').trim();
+    return t;
+  }
+
   function matchesText(el) {
-    const text = normalizeText(el.innerText || el.textContent || el.value || el.getAttribute('aria-label'));
+    const text = coreText(el.innerText || el.textContent || el.value || el.getAttribute('aria-label'));
     if (!text) return false;
     return CONFIG.buttonTexts.some((t) => {
-      const needle = normalizeText(t);
-      return text === needle || text.includes(needle);
+      const needle = coreText(t);
+      if (!needle) return false;
+      return CONFIG.exactMatch ? text === needle : text.includes(needle);
     });
   }
 

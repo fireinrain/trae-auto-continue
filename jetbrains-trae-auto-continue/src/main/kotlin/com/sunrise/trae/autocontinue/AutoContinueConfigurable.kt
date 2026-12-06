@@ -16,6 +16,12 @@ class AutoContinueConfigurable : Configurable {
     private val pollIntervalField = JBTextField()
     private val cooldownField = JBTextField()
     private val buttonTextsField = JBTextField()
+    private val exactMatchCheckBox = JBCheckBox(
+        I18n.t(
+            "Only click when the button text matches exactly (safer)",
+            "仅当按钮文本精确匹配时点击（更安全）"
+        )
+    )
     private val requireContextHintCheckBox = JBCheckBox(
         I18n.t(
             "Only click when UI context looks like Trae/AI chat (safer, may miss)",
@@ -33,6 +39,7 @@ class AutoContinueConfigurable : Configurable {
             .addLabeledComponent(JBLabel(I18n.t("Poll interval (ms):", "轮询间隔（毫秒）：")), pollIntervalField, 1, false)
             .addLabeledComponent(JBLabel(I18n.t("Click cooldown (ms):", "点击冷却（毫秒）：")), cooldownField, 1, false)
             .addLabeledComponent(JBLabel(I18n.t("Button texts (comma-separated):", "按钮文本（逗号分隔）：")), buttonTextsField, 1, false)
+            .addComponent(exactMatchCheckBox)
             .addComponent(requireContextHintCheckBox)
             .addLabeledComponent(JBLabel(I18n.t("Context hints (comma-separated):", "上下文关键字（逗号分隔）：")), contextHintsField, 1, false)
             .addComponent(debugLogCheckBox)
@@ -52,6 +59,7 @@ class AutoContinueConfigurable : Configurable {
                 pollIntervalField.text.trim() != s.pollIntervalMs.toString() ||
                 cooldownField.text.trim() != s.clickCooldownMs.toString() ||
                 buttonTextsField.text.trim() != s.buttonTexts.joinToString(", ") ||
+                exactMatchCheckBox.isSelected != s.exactMatchOnly ||
                 requireContextHintCheckBox.isSelected != s.requireContextHint ||
                 contextHintsField.text.trim() != s.contextHints.joinToString(", ") ||
                 debugLogCheckBox.isSelected != s.debugLog
@@ -63,6 +71,7 @@ class AutoContinueConfigurable : Configurable {
         s.pollIntervalMs = pollIntervalField.text.trim().toIntOrNull()?.coerceAtLeast(300) ?: 1000
         s.clickCooldownMs = cooldownField.text.trim().toIntOrNull()?.coerceAtLeast(0) ?: 3000
         s.buttonTexts = splitCsv(buttonTextsField.text).ifEmpty { mutableListOf("Continue", "继续", "Resume", "继续生成", "继续执行") }
+        s.exactMatchOnly = exactMatchCheckBox.isSelected
         s.requireContextHint = requireContextHintCheckBox.isSelected
         s.contextHints = splitCsv(contextHintsField.text).ifEmpty { mutableListOf("trae", "chat", "agent", "icube", "assistant", "ai") }
         s.debugLog = debugLogCheckBox.isSelected
@@ -81,6 +90,7 @@ class AutoContinueConfigurable : Configurable {
         pollIntervalField.text = s.pollIntervalMs.toString()
         cooldownField.text = s.clickCooldownMs.toString()
         buttonTextsField.text = s.buttonTexts.joinToString(", ")
+        exactMatchCheckBox.isSelected = s.exactMatchOnly
         requireContextHintCheckBox.isSelected = s.requireContextHint
         contextHintsField.text = s.contextHints.joinToString(", ")
         debugLogCheckBox.isSelected = s.debugLog

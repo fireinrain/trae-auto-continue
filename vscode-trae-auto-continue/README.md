@@ -14,8 +14,10 @@
   - `Trae Auto Continue: Run Configured Commands Once`
   - `Trae Auto Continue: Copy DevTools Fallback Script`
 - 可配置轮询间隔、冷却时间、候选命令 ID
+- 命令 ID 按顺序尝试，成功执行一个后即停止（避免重复触发多个动作）
 - 输出日志（Output Channel: `Trae Auto Continue`）
 - 中英文支持：根据 VSCode 语言自动切换（`package.nls.json` / `package.nls.zh-cn.json`），按钮匹配默认同时覆盖 `Continue/继续`
+- DevTools 兜底脚本默认启用精确匹配（忽略图标/快捷键提示），避免误点 `Discontinued`、`Continue with ...` 等
 
 ## 为什么有两种模式？
 
@@ -60,13 +62,15 @@ npm run package
 
 脚本源码：[`scripts/devtools-auto-continue.js`](./scripts/devtools-auto-continue.js)
 
+脚本内的 `CONFIG` 可直接调整：`buttonTexts`（匹配文本）、`exactMatch`（是否精确匹配，默认 `true`）、`pollIntervalMs`、`clickCooldownMs`、`preferredSelectors`（Trae 选择器优先级）。
+
 ## 配置项
 
 | 配置 | 默认值 | 说明 |
 |---|---:|---|
 | `traeAutoContinue.enabled` | `false` | 是否启用自动触发 |
 | `traeAutoContinue.pollIntervalMs` | `2000` | 轮询间隔（毫秒） |
-| `traeAutoContinue.commandIds` | `[]` | 要自动执行的命令 ID 列表（best-effort） |
+| `traeAutoContinue.commandIds` | `[]` | 候选命令 ID 列表（按顺序尝试，成功一个即停止） |
 | `traeAutoContinue.buttonTexts` | `["Continue","继续"]` | Continue 按钮文本（供兜底脚本/参考） |
 | `traeAutoContinue.cooldownMs` | `3000` | 两次自动触发之间的冷却时间 |
 | `traeAutoContinue.logToOutput` | `true` | 输出日志到 Output 面板 |

@@ -10,7 +10,7 @@
   "config.title": "Trae 自动继续",
   "config.enabled": "启用自动触发 Continue。",
   "config.pollIntervalMs": "启用时的轮询间隔（毫秒）。",
-  "config.commandIds": "每次轮询尝试执行的命令 ID 列表（best-effort）。可使用“查看候选 Continue 命令”发现并配置。请只配置你信任的命令。",
+  "config.commandIds": "每次轮询按顺序尝试的候选命令 ID（best-effort），成功执行一个后即停止。可使用“查看候选 Continue 命令”发现并配置。请只配置你信任的命令。",
   "config.buttonTexts": "DevTools 兜底脚本使用的按钮文本（也可作为你选择命令时的参考）。",
   "config.cooldownMs": "两次自动触发之间的最小冷却时间（毫秒）。",
   "config.logToOutput": "将动作日志输出到 “Trae Auto Continue” 输出通道。",

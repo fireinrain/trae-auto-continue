@@ -12,8 +12,10 @@
   - 轮询间隔（ms）
   - 点击冷却时间（ms）
   - 按钮文本（默认：`Continue, 继续, Resume, 继续生成, 继续执行`）
+  - 精确匹配（默认开启）：忽略图标前缀与快捷键提示后，要求文本完全一致，避免误点 `Discontinued`、`Continue with ...` 等
   - 可选上下文过滤（仅在看起来像 Trae/AI Chat 的 UI 上下文中点击）
   - 调试日志
+- 支持 JCEF 内嵌 WebView：通过反射注入 DOM 点击脚本（兼容多种 `executeJavaScript` 重载）
 - Tools 菜单提供快速开关：`Trae Auto Continue: Enable/Disable`
 - 中英文支持：按系统/IDE 语言自动探测（中文/英文）切换插件文案；按钮匹配默认同时覆盖 `Continue/继续`
 
@@ -67,8 +69,8 @@ build/distributions/trae-auto-continue-0.1.2.zip
 
 ## 配置建议
 
-- 如果出现误点：开启 “Only click when UI context looks like Trae/AI chat...” 或缩小按钮文本列表
-- 如果没点到：关闭上下文过滤，并确认按钮文本（比如是 `Continue` 还是其他文案）
+- 如果出现误点：保持 “精确匹配” 开启，并开启 “Only click when UI context looks like Trae/AI chat...” 或缩小按钮文本列表
+- 如果没点到：确认按钮文本（比如是 `Continue` 还是 `继续生成`）；必要时关闭 “精确匹配” 以允许包含匹配
 - 轮询间隔建议 1000ms~2000ms；太小会增加无意义扫描
 
 ## 已知限制

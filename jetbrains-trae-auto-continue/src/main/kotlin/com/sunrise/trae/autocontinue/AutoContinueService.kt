@@ -10,7 +10,6 @@ import java.awt.Container
 import java.awt.Window
 import java.awt.event.MouseEvent
 import java.util.Collections
-import java.util.IdentityHashMap
 import java.util.WeakHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -26,7 +25,8 @@ class AutoContinueService : Disposable {
     private val log = Logger.getInstance(AutoContinueService::class.java)
     private var scheduler: ScheduledExecutorService? = null
     private var scheduledTask: ScheduledFuture<*>? = null
-    private val lastClickTimes: MutableMap<Component, Long> = Collections.synchronizedMap(IdentityHashMap())
+    // Weak keys so disposed UI components can be garbage collected instead of leaking.
+    private val lastClickTimes: MutableMap<Component, Long> = Collections.synchronizedMap(WeakHashMap())
     private val lastJcefInjectTimes: MutableMap<Component, Long> = Collections.synchronizedMap(WeakHashMap())
     @Volatile
     private var started = false
@@ -131,7 +131,7 @@ class AutoContinueService : Disposable {
 
         // 2) Native Swing components: match by text and click.
         val text = extractText(component) ?: return
-        if (!matchesButtonText(text, settings.buttonTexts)) return
+        if (!matchesButtonText(text, settings.buttonTexts, settings.exactMatchOnly)) return
 
         if (settings.requireContextHint && !matchesContext(component, contextHint, settings.contextHints)) {
             logDebug("Matched text '$text' but context hint did not match; skipping.")
@@ -174,21 +174,33 @@ class AutoContinueService : Disposable {
         }
     }
 
-    private fun matchesButtonText(text: String, candidates: List<String>): Boolean {
-        val normalized = normalize(text)
-        if (normalized.isEmpty()) return false
+    private fun matchesButtonText(text: String, candidates: List<String>, exactMatchOnly: Boolean): Boolean {
+        val core = coreText(text)
+        if (core.isEmpty()) return false
         return candidates.any { candidate ->
-            val needle = normalize(candidate)
-            needle.isNotEmpty() && (normalized == needle || normalized == "▶ $needle" || normalized.contains(needle))
+            val needle = coreText(candidate)
+            when {
+                needle.isEmpty() -> false
+                core == needle -> true
+                exactMatchOnly -> false
+                else -> core.contains(needle)
+            }
         }
     }
 
-    private fun normalize(s: String): String {
-        return s.replace(Regex("<[^>]+>"), " ") // strip simple HTML
+    /**
+     * Normalizes UI text for matching: strips HTML, invisible chars, icon prefixes
+     * (e.g. "▶ Continue") and hotkey hints (e.g. "继续 (⌘+Enter)"), then lowercases.
+     */
+    private fun coreText(value: String): String {
+        var t = value.replace(Regex("<[^>]+>"), " ")
             .replace("&nbsp;", " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .lowercase()
+            .replace(Regex("[\\u00A0\\u200B\\u200C\\u200D\\uFEFF]"), "")
+        t = t.replace(Regex("\\s+"), " ").trim()
+        t = t.replace(Regex("\\s*(?:\\[[^\\]]*\\]|（[^）]*）|\\([^\\)]*\\))$"), "").trim()
+        t = t.replace(Regex("^[\\s▶►▸→»•·\\-–—]+"), "")
+        t = t.replace(Regex("[\\s↵⏎⌘⌥⇧⌃…\\.\\-–—]+$"), "").trim()
+        return t.lowercase()
     }
 
     private fun matchesContext(component: Component, contextHint: String, hints: List<String>): Boolean {
@@ -215,54 +227,100 @@ class AutoContinueService : Disposable {
 
         try {
             val js = buildJcefClickScript(settings)
-            // Try common JBCefBrowser APIs via reflection.
-            val getCefBrowser = component.javaClass.methods.firstOrNull { it.name == "getCefBrowser" && it.parameterCount == 0 }
-            val cefBrowser = getCefBrowser?.invoke(component)
-            if (cefBrowser != null) {
-                val exec = cefBrowser.javaClass.methods.firstOrNull {
-                    it.name == "executeJavaScript" && it.parameterCount >= 3
-                }
-                if (exec != null) {
-                    exec.invoke(cefBrowser, js, "", 0)
-                    logDebug("Injected continue-click JS into JCEF component: $clsName")
-                    return
-                }
-            }
-
-            // Fallback: some wrappers expose executeJavaScript directly.
-            val execDirect = component.javaClass.methods.firstOrNull {
-                it.name == "executeJavaScript" && it.parameterCount >= 1
-            }
-            if (execDirect != null) {
-                if (execDirect.parameterCount == 1) {
-                    execDirect.invoke(component, js)
-                } else if (execDirect.parameterCount >= 3) {
-                    execDirect.invoke(component, js, "", 0)
-                }
-                logDebug("Injected continue-click JS via direct executeJavaScript: $clsName")
+            val cefBrowser = invokeNoArg(component, "getCefBrowser")
+            val injected = (cefBrowser != null && executeJavaScript(cefBrowser, js)) ||
+                    executeJavaScript(component, js)
+            if (injected) {
+                logDebug("Injected continue-click JS into JCEF component: $clsName")
+            } else {
+                logDebug("JCEF executeJavaScript is unavailable for: $clsName")
             }
         } catch (t: Throwable) {
-            logDebug("JCEF injection failed for ${component.javaClass.name}: ${t.message}")
+            logDebug("JCEF injection failed for $clsName: ${t.message}")
         }
+    }
+
+    private fun invokeNoArg(target: Any, methodName: String): Any? {
+        return try {
+            target.javaClass.methods
+                .firstOrNull { it.name == methodName && it.parameterCount == 0 }
+                ?.invoke(target)
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    /**
+     * Invokes executeJavaScript on a JCEF browser/wrapper, tolerating the different
+     * signatures across IDE/JCEF versions:
+     * (String), (String, Consumer), (String, String, Int), (String, Consumer, Consumer), ...
+     */
+    private fun executeJavaScript(target: Any, js: String): Boolean {
+        val noop = java.util.function.Consumer<String> { }
+        val methods = target.javaClass.methods.filter {
+            it.name == "executeJavaScript" && it.parameterCount >= 1
+        }
+        for (method in methods) {
+            var jsAssigned = false
+            var supported = true
+            val args = ArrayList<Any?>(method.parameterCount)
+            for (type in method.parameterTypes) {
+                when {
+                    type == String::class.java -> {
+                        if (!jsAssigned) {
+                            args.add(js)
+                            jsAssigned = true
+                        } else {
+                            args.add("") // url argument
+                        }
+                    }
+                    type == Int::class.javaPrimitiveType || type == Integer::class.java -> args.add(0)
+                    type == Boolean::class.javaPrimitiveType || type == java.lang.Boolean::class.java -> args.add(false)
+                    java.util.function.Consumer::class.java.isAssignableFrom(type) -> args.add(noop)
+                    else -> {
+                        supported = false
+                    }
+                }
+                if (!supported) break
+            }
+            if (!supported || !jsAssigned) continue
+            try {
+                method.invoke(target, *args.toTypedArray())
+                return true
+            } catch (_: Throwable) {
+                // Try the next overload.
+            }
+        }
+        return false
     }
 
     private fun buildJcefClickScript(settings: AutoContinueSettings.State): String {
         val texts = settings.buttonTexts
             .filter { it.isNotBlank() }
-            .joinToString(", ") { ""${it.replace("\\", "\\\\").replace(""", "\\"")}"" }
+            .joinToString(", ") { "\"${it.replace("\\", "\\\\").replace("\"", "\\\"")}\"" }
         val cooldown = settings.clickCooldownMs.coerceAtLeast(0)
+        val exact = settings.exactMatchOnly
         return """
             (function(){
               try {
                 const BUTTON_TEXTS = [$texts];
                 const COOLDOWN_MS = $cooldown;
+                const EXACT_MATCH = $exact;
                 const now = Date.now();
                 const norm = (s) => (s||'').replace(/\s+/g,' ').trim().toLowerCase();
-                const texts = BUTTON_TEXTS.map(norm).filter(Boolean);
+                const core = (s) => {
+                  let t = norm(s);
+                  if (!t) return t;
+                  t = t.replace(/\s*(?:\([^)]*\)|（[^）]*）|\[[^\]]*\])$/,'').trim();
+                  t = t.replace(/^[\s▶►▸→»•·\-–—]+/,'');
+                  t = t.replace(/[\s↵⏎⌘⌥⇧⌃…\.\-–—]+$/,'').trim();
+                  return t;
+                };
+                const texts = BUTTON_TEXTS.map(core).filter(Boolean);
                 const match = (el) => {
-                  const t = norm(el.innerText || el.textContent || el.value || el.getAttribute('aria-label') || el.getAttribute('title'));
+                  const t = core(el.innerText || el.textContent || el.value || el.getAttribute('aria-label') || el.getAttribute('title'));
                   if (!t) return false;
-                  return texts.some(x => t === x || t.includes(x));
+                  return texts.some(x => EXACT_MATCH ? t === x : t.includes(x));
                 };
                 const visible = (el) => {
                   if (!el || !el.getBoundingClientRect) return false;
@@ -283,8 +341,7 @@ class AutoContinueService : Disposable {
                   '.icube-alert-action',
                   '[class*="continue" i] button',
                   'button',
-                  '[role="button"]',
-                  'a'
+                  '[role="button"]'
                 ];
                 const seen = new Set();
                 const nodes = [];
@@ -321,6 +378,9 @@ class AutoContinueService : Disposable {
     }
 
     private fun isClickableCandidate(component: Component, text: String): Boolean {
+        // Avoid clicking large text blocks that merely contain the keyword.
+        if (text.length > 40) return false
+
         // Prefer actual buttons / action-like components.
         if (component is JButton) return true
         if (component is AbstractButton) return true
@@ -329,12 +389,10 @@ class AutoContinueService : Disposable {
         val looksLikeAction = cls.contains("actionlink") ||
                 cls.contains("linklabel") ||
                 cls.contains("hyperlink") ||
-                cls.contains("button") ||
-                cls.contains("inlay")
+                cls.contains("button")
 
         if (looksLikeAction) return true
 
-        // Fallback: component has getText() and is a JComponent that looks clickable in AI tool windows.
         // Avoid clicking plain labels unless class name suggests it's interactive.
         if (component is JLabel) {
             return cls.contains("link") || cls.contains("button") || cls.contains("action")

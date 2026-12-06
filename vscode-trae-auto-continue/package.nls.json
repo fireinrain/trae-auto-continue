@@ -10,7 +10,7 @@
   "config.title": "Trae Auto Continue",
   "config.enabled": "Enable automatic Continue triggering.",
   "config.pollIntervalMs": "Polling interval in milliseconds when enabled.",
-  "config.commandIds": "Command IDs to execute on each poll (best-effort). Use 'Trae Auto Continue: Show Candidate Continue Commands' to discover candidates. Only configure commands you trust.",
+  "config.commandIds": "Candidate command IDs to try on each poll (best-effort). Commands are tried in order and the poll stops after the first successful one. Use 'Trae Auto Continue: Show Candidate Continue Commands' to discover candidates. Only configure commands you trust.",
   "config.buttonTexts": "Button texts used by the DevTools fallback script (and for your reference when selecting commands).",
   "config.cooldownMs": "Minimum delay between automatic trigger attempts.",
   "config.logToOutput": "Log actions to the 'Trae Auto Continue' output channel.",

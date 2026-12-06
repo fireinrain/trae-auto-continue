@@ -51,15 +51,19 @@ function updateStatusBar(): void {
   if (!statusBarItem) return;
   const cfg = getConfig();
   const on = cfg.enabled;
+  const commandCount = cfg.commandIds.filter((id) => id.trim()).length;
   statusBarItem.text = on
     ? `$(debug-continue) ${t('Trae Auto Continue: ON', 'Trae 自动继续：已开启')}`
     : `$(debug-stop) ${t('Trae Auto Continue: OFF', 'Trae 自动继续：已关闭')}`;
   statusBarItem.tooltip = on
     ? t(
-        'Trae Auto Continue is ON. Click to toggle. Polls configured command IDs (best-effort).',
-        'Trae 自动继续已开启。点击切换。将按配置轮询执行命令 ID（best-effort）。'
+        `Trae Auto Continue is ON (${commandCount} command ID(s)). Click to toggle.`,
+        `Trae 自动继续已开启（${commandCount} 个命令 ID）。点击切换。`
       )
-    : t('Trae Auto Continue is OFF. Click to toggle.', 'Trae 自动继续已关闭。点击切换。');
+    : t(
+        'Trae Auto Continue is OFF. Click to toggle.',
+        'Trae 自动继续已关闭。点击切换。'
+      );
   statusBarItem.backgroundColor = on ? undefined : new vscode.ThemeColor('statusBarItem.warningBackground');
   statusBarItem.show();
 }
@@ -107,13 +111,17 @@ async function runConfiguredCommands(reason: string): Promise<void> {
 
   isTriggering = true;
   lastTriggerAt = now;
+  let executedId: string | undefined;
   try {
     for (const commandId of cfg.commandIds) {
       const trimmed = commandId.trim();
       if (!trimmed) continue;
       try {
         await vscode.commands.executeCommand(trimmed);
+        executedId = trimmed;
         log(`Executed command (${reason}): ${trimmed}`);
+        // commandIds are alternative candidates, not a sequence: stop after the first success.
+        break;
       } catch (err) {
         // Best-effort: command may not exist or may not be applicable in current context.
         log(`Command failed (${reason}): ${trimmed} -> ${String(err)}`);
@@ -121,6 +129,21 @@ async function runConfiguredCommands(reason: string): Promise<void> {
     }
   } finally {
     isTriggering = false;
+  }
+
+  if (reason === 'manual') {
+    if (executedId) {
+      void vscode.window.showInformationMessage(
+        t(`Trae Auto Continue: executed "${executedId}".`, `Trae 自动继续：已执行 “${executedId}”。`)
+      );
+    } else {
+      void vscode.window.showWarningMessage(
+        t(
+          'Trae Auto Continue: none of the configured command IDs could be executed.',
+          'Trae 自动继续：配置的命令 ID 均执行失败。'
+        )
+      );
+    }
   }
 }
 

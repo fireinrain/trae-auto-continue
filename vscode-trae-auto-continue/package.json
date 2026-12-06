@@ -25,7 +25,8 @@
     "onCommand:traeAutoContinue.enable",
     "onCommand:traeAutoContinue.disable",
     "onCommand:traeAutoContinue.showCandidateCommands",
-    "onCommand:traeAutoContinue.copyDevtoolsFallbackScript"
+    "onCommand:traeAutoContinue.copyDevtoolsFallbackScript",
+    "onCommand:traeAutoContinue.runOnce"
   ],
   "main": "./out/extension.js",
   "contributes": {

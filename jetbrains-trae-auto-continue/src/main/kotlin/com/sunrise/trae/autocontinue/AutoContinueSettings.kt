@@ -16,6 +16,9 @@ class AutoContinueSettings : PersistentStateComponent<AutoContinueSettings.State
         var pollIntervalMs: Int = 1000,
         var clickCooldownMs: Int = 3000,
         var buttonTexts: MutableList<String> = mutableListOf("Continue", "继续", "Resume", "继续生成", "继续执行"),
+        // Safety: require the button text to match exactly (after stripping icons/hotkey hints)
+        // instead of a substring match, to avoid clicking "Discontinued"/"Continue with ...".
+        var exactMatchOnly: Boolean = true,
         var debugLog: Boolean = false,
         // Safety: only click when the component's class/name looks related to chat/ai/agent (best-effort). 
         // When false, clicks any matching button text anywhere in IDE (riskier).

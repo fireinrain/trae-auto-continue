@@ -69,6 +69,20 @@
 - [x] 核对两个项目 README 与根 README 一致
 - [x] 输出已知限制与后续调优点（Trae UI 选择器/命令 ID 可能随版本变化）
 
+## 6. 误点与稳定性优化
+- [x] JetBrains：新增“精确匹配”选项（默认开启），忽略图标前缀/快捷键提示后精确比对
+- [x] JetBrains：限制可点击组件范围（移除 Inlay、过滤超长文本），降低误点
+- [x] JetBrains：点击冷却表改用 WeakHashMap，避免已销毁组件无法回收
+- [x] JetBrains：JCEF 注入兼容多种 executeJavaScript 重载（String / Consumer / String+url+line）
+- [x] JetBrains：JCEF DOM 脚本同步支持精确匹配，并移除裸 `a` 选择器
+- [x] VSCode：commandIds 改为“按顺序尝试、成功一个即停止”，避免一次轮询触发多个命令
+- [x] VSCode：手动执行一次时给出成功/失败提示；状态栏 tooltip 显示已配置命令数量
+- [x] VSCode：补充 runOnce 的 activationEvents
+- [x] VSCode：DevTools 脚本新增 exactMatch 配置（默认开启）与装饰符归一化
+- [x] 文档同步：两个子项目 README 更新说明
+- [x] VSCode：npm run compile 通过；DevTools 脚本 node --check 通过
+- [ ] JetBrains：本机仍无 Gradle/JDK17，未执行 buildPlugin 验证（代码为静态检查）
+
 ## 已知限制（需在 README 中说明）
 - VSCode 扩展 API 无法直接读取/点击其他扩展 WebView 内部 DOM。
   本项目采用“命令轮询 + 命令发现 + DevTools 兜底脚本”组合方案。
